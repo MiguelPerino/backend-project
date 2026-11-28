@@ -1,0 +1,21 @@
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL
+);
+
+ALTER TABLE products
+    ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id);
+
+INSERT INTO users (name)
+SELECT 'MP Fish'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE name = 'MP Fish');
+
+UPDATE products
+SET user_id = (SELECT MIN(id) FROM users WHERE name = 'MP Fish')
+WHERE user_id IS NULL;
+
+ALTER TABLE products ALTER COLUMN user_id SET NOT NULL;
+
+COMMIT;
