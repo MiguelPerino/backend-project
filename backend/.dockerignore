@@ -1,0 +1,10 @@
+.env
+.env.*
+*.env
+**/__pycache__/
+.venv/
+venv/
+.pgpass
+pgpass.conf
+*.key
+*.pem

@@ -51,7 +51,8 @@ Navegador (View) -> Controller -> Model -> Banco
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── database/
-│   └── init.sql                     # Tabelas e dados iniciais
+│   ├── init.sql                     # Tabelas e dados iniciais
+│   └── migrate_legacy.sql           # Atualiza volumes com o catálogo antigo
 ├── frontend/
 │   ├── index.html
 │   ├── script.js                    # Consome a API e monta os cards
@@ -64,20 +65,26 @@ Navegador (View) -> Controller -> Model -> Banco
 
 Pré-requisito: [Docker](https://www.docker.com/) instalado.
 
-1. Suba o banco e o backend:
+1. Crie o arquivo local de configuração e preencha `DB_PASSWORD`. Se já houver um `.env`, edite-o. Para um volume existente, use o nome do banco, o usuário e a senha já cadastrados nesse PostgreSQL.
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+2. Suba o banco e o backend:
 
    ```bash
    docker compose up -d --build
    ```
 
-2. Abra o arquivo `frontend/index.html` no navegador.
+3. Abra o arquivo `frontend/index.html` no navegador.
 
-A API fica disponível em `http://localhost:5000` e o PostgreSQL em `localhost:5432`.
+A API fica disponível em `http://localhost:5000`. A porta do PostgreSQL no host é definida por `DB_PORT` e tem valor padrão `5432`.
 
 Para parar os containers:
 
 ```bash
-docker compose down
+docker compose stop
 ```
 
 ## Endpoints da API
@@ -103,7 +110,7 @@ Exemplo de resposta de `/products?search=tilapia`:
       "price": "27.50",
       "stock": 20,
       "seller_id": 3,
-      "seller": "Carlos do Rio"
+      "seller": "Miguel"
     }
   ]
 }
@@ -123,7 +130,6 @@ users ──< user_products >── products
 | ------- | ------------------- |
 | `id`    | SERIAL (PK)         |
 | `name`  | VARCHAR(100)        |
-| `email` | VARCHAR(150) único  |
 
 **products** (catálogo de peixes)
 
@@ -146,15 +152,30 @@ users ──< user_products >── products
 
 Um peixe pode ter vários vendedores e um vendedor pode vender vários peixes (relação muitos-para-muitos). Cada par vendedor + peixe só pode aparecer uma vez.
 
-## Observações
+## Atualizar um banco existente
 
-- As credenciais do banco (`postgres` / `postgres`) são valores padrão em `backend/config.py` e no `docker-compose.yml`. Use apenas para desenvolvimento.
-- O script `init.sql` só roda quando o volume do banco é criado. **Se você já tinha subido o projeto antes, recrie o banco** para as novas tabelas existirem:
+O PostgreSQL executa `init.sql` na inicialização de um diretório de dados vazio. Se o volume veio da versão em que `products` armazenava preço e estoque, execute a migração abaixo na raiz do projeto com o serviço `db` existente em execução e o `.env` preenchido.
 
-  ```bash
-  docker compose down -v
-  docker compose up -d --build
-  ```
+```powershell
+& {
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    Get-Content -Raw -Encoding UTF8 database/migrate_legacy.sql |
+        docker compose exec -T db sh -c 'PGCLIENTENCODING=UTF8 psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+}
+```
+
+A migração roda em uma transação. Ela mantém os IDs e dados do catálogo, preenche imagens conhecidas em campos vazios e copia preços e estoques para as ofertas do vendedor `Catálogo legado`. Uma nova execução mantém os valores de ofertas já cadastradas.
+
+## Testar a API
+
+```powershell
+(Invoke-RestMethod http://localhost:5000/products).products
+(Invoke-RestMethod 'http://localhost:5000/products?search=tilapia').products
+(Invoke-RestMethod 'http://localhost:5000/products?search=miguel').products
+(Invoke-RestMethod http://localhost:5000/users).users
+```
+
+Em uma instalação nova, a API lista 12 ofertas de 6 peixes e 4 vendedores. A busca por `tilapia` retorna duas ofertas. A busca por `miguel` retorna três ofertas.
 
 ## Autor
 

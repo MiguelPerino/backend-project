@@ -4,6 +4,13 @@ __pycache__/
 venv/
 
 .env
+.env.*
+!.env.example
+*.env
+.pgpass
+pgpass.conf
+*.key
+*.pem
 
 # Docker
 *.log
