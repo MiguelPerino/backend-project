@@ -29,19 +29,23 @@ function createProductCard(product) {
     const card = document.createElement("article");
     card.classList.add("product-card");
 
-    card.innerHTML = `
-        <img src="imgs/${product.image}" alt="${product.name}" class="product-image">
+    const image = document.createElement("img");
+    image.src = `imgs/${encodeURIComponent(product.image)}`;
+    image.alt = product.name;
+    image.className = "product-image";
 
-        <h3>${product.name}</h3>
-
-        <p>${product.description}</p>
-
-        <strong>R$ ${product.price}</strong>
-
-        <span>Estoque: ${product.stock}</span>
-
-        <span class="seller-name">Vendedor: ${product.seller}</span>
-    `;
+    const name = document.createElement("h3");
+    name.textContent = product.name;
+    const description = document.createElement("p");
+    description.textContent = String(product.description);
+    const price = document.createElement("strong");
+    price.textContent = `R$ ${product.price}`;
+    const stock = document.createElement("span");
+    stock.textContent = `Estoque: ${product.stock}`;
+    const seller = document.createElement("span");
+    seller.className = "seller-name";
+    seller.textContent = `Vendedor: ${product.seller}`;
+    card.append(image, name, description, price, stock, seller);
 
     return card;
 }

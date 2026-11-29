@@ -90,6 +90,7 @@ docker compose stop
 | GET    | `/`                        | Verifica se a API está funcionando                                                 |
 | GET    | `/products`                | Lista todas as ofertas (peixe + vendedor)                                          |
 | GET    | `/products?search=<texto>` | Busca pelo nome do peixe **ou** do vendedor (ignora maiúsculas, minúsculas e acentos) |
+| POST   | `/products`                | Cadastra um produto e uma oferta para o vendedor da sessão                          |
 | GET    | `/users`                   | Lista os vendedores e quantos peixes cada um vende                                 |
 
 Exemplo de resposta de `/products?search=tilapia`:
@@ -225,6 +226,36 @@ O login e a primeira consulta a `/me` retornam `200` com o ID, o nome e o login 
 | `413` | Corpo do login acima de 4 KiB |
 | `415` | Tipo de conteúdo do login diferente de JSON |
 | `503` | Autenticação indisponível por falta de chave ou falha no banco |
+
+## Cadastrar um produto
+
+O cadastro exige sessão autenticada e os campos `name`, `description`, `image`, `price` e `stock`. Use até 100 caracteres no nome e até 2000 na descrição. A imagem é uma referência por nome de arquivo com extensão, como `tilapa.png`. Envie preço positivo com até duas casas decimais e estoque inteiro a partir de zero. A API obtém o vendedor pelo cookie da sessão e rejeita campos extras, incluindo `seller_id` e `user_id`.
+
+No PowerShell, rode o exemplo abaixo com o backend em execução. A variável `$sessao` é obtida no login da seção anterior. Se você já chamou `/logout`, autentique-se novamente.
+
+```powershell
+$api = 'http://localhost:5000'
+$produto = @{
+    name = 'Tilapia para teste'
+    description = 'File de tilapia fresco'
+    image = 'tilapa.png'
+    price = '29.90'
+    stock = 12
+} | ConvertTo-Json -Compress
+
+# Sem cookie. Esperado 401 com erro em JSON.
+$produto | curl.exe -i -H 'Content-Type: application/json' --data-binary '@-' "$api/products"
+
+# Com o cookie do login. Esperado 201 com os dados em product.
+Invoke-WebRequest -UseBasicParsing "$api/products" -Method Post `
+    -ContentType 'application/json' -Body $produto -WebSession $sessao |
+    Select-Object StatusCode, Content
+
+# A consulta continua pública e inclui a nova oferta.
+(Invoke-RestMethod "$api/products?search=Tilapia%20para%20teste").products
+```
+
+Campos inválidos retornam `400`. Um corpo acima de 64 KiB retorna `413` e um tipo de conteúdo diferente de JSON retorna `415`. Em caso de falha no banco, a API retorna `503` e a transação evita que apenas uma das duas tabelas seja atualizada.
 
 ## Autor
 

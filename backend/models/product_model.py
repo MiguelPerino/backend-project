@@ -1,6 +1,35 @@
 from database import get_connection
 
 
+def create_offer(seller_id, name, description, image, price, stock):
+    """Grava o produto e a oferta em uma única transação."""
+    with get_connection() as connection, connection.transaction():
+        seller = connection.execute(
+            "SELECT id, name FROM users WHERE id = %s AND login IS NOT NULL FOR SHARE",
+            (seller_id,),
+        ).fetchone()
+        if seller is None:
+            return None
+
+        product = connection.execute(
+            """
+            INSERT INTO products (name, description, image)
+            VALUES (%s, %s, %s)
+            RETURNING id AS product_id, name, description, image
+            """,
+            (name, description, image),
+        ).fetchone()
+        offer = connection.execute(
+            """
+            INSERT INTO user_products (user_id, product_id, price, stock)
+            VALUES (%s, %s, %s, %s)
+            RETURNING id, price, stock, user_id AS seller_id
+            """,
+            (seller["id"], product["product_id"], price, stock),
+        ).fetchone()
+        return {**product, **offer, "seller": seller["name"]}
+
+
 def search_offers(search=""):
     """Busca as ofertas (peixe + vendedor).
 
