@@ -1,4 +1,4 @@
-from flask import Flask, request
+from flask import Flask, request, send_from_directory
 from flask_cors import cross_origin
 from psycopg import OperationalError
 from werkzeug.exceptions import HTTPException
@@ -9,7 +9,7 @@ from controllers.product_controller import product_bp
 from controllers.user_controller import user_bp
 from views.user_view import render_error
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="../frontend", static_url_path="/loja")
 app.config.update(
     SECRET_KEY=config.SECRET_KEY,
     SESSION_COOKIE_HTTPONLY=True,
@@ -60,6 +60,11 @@ app.cli.add_command(set_credentials)
 @cross_origin(methods=["GET"])
 def home():
     return {"message": "funcionando"}
+
+
+@app.get("/loja/")
+def store():
+    return send_from_directory(app.static_folder, "index.html")
 
 
 if __name__ == "__main__":

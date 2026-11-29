@@ -339,3 +339,61 @@ body {
     color: #777;
     padding: 30px 0;
 }
+
+.store-panel {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 10px;
+    margin-bottom: 30px;
+    padding: 20px;
+}
+
+.store-panel h2 {
+    font-size: 22px;
+    margin-bottom: 15px;
+}
+
+.store-form:not([hidden]),
+.store-account:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.store-form h3 {
+    flex-basis: 100%;
+}
+
+.store-form label {
+    display: grid;
+    flex: 1 1 160px;
+    gap: 5px;
+}
+
+.store-form input,
+.store-form textarea {
+    min-width: 0;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.store-panel button {
+    background: #2e8b57;
+    color: white;
+    border: 0;
+    border-radius: 6px;
+    padding: 9px 16px;
+    cursor: pointer;
+}
+
+.store-panel button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.store-status:not(:empty) {
+    margin: 10px 0;
+}

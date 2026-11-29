@@ -5,13 +5,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY backend/requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py config.py database.py ./
-COPY controllers/ controllers/
-COPY models/ models/
-COPY views/ views/
+COPY backend/app.py backend/config.py backend/database.py ./
+COPY backend/controllers/ controllers/
+COPY backend/models/ models/
+COPY backend/views/ views/
+COPY frontend/ /frontend/
 
 CMD ["python", "app.py"]

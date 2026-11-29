@@ -1,27 +1,38 @@
-const API_URL = "http://localhost:5000";
-
 const searchInput = document.getElementById("search-input");
 const searchButton = document.getElementById("search-button");
 const productGrid = document.getElementById("product-grid");
+const loginForm = document.getElementById("login-form");
+const account = document.getElementById("account");
+const accountName = document.getElementById("account-name");
+const accountStatus = document.getElementById("account-status");
+const logoutButton = document.getElementById("logout-button");
+const productForm = document.getElementById("product-form");
+const productStatus = document.getElementById("product-status");
+let latestSearch = 0;
 
 
-// Pede os produtos ao backend, "search" vem do campo de pesquisa.
-async function fetchProducts(search = "") {
-    let url = `${API_URL}/products`;
+function showAccount(user) {
+    loginForm.hidden = Boolean(user);
+    account.hidden = !user;
+    productForm.hidden = !user;
+    accountName.textContent = user ? `Conectado como ${user.name} (${user.login})` : "";
+}
 
-    if (search) {
-        //trata acentos e espaços para ir na URL
-        url += `?search=${encodeURIComponent(search)}`;
-    }
 
-    const response = await fetch(url);
+async function requestJson(path, options) {
+    const response = await fetch(path, { credentials: "same-origin", ...options });
+    const data = await response.json();
 
     if (!response.ok) {
-        throw new Error("Erro ao buscar produtos");
+        if (response.status === 401 && path !== "/login") {
+            showAccount(null);
+            if (path === "/me") return null;
+            accountStatus.textContent = data.error || "Entre novamente para continuar.";
+        }
+        throw new Error(data.error || "Não foi possível concluir a solicitação.");
     }
 
-    const data = await response.json();
-    return data.products;
+    return data;
 }
 
 
@@ -77,11 +88,13 @@ function renderProducts(products) {
 
 // Busca e desenha. É chamada ao abrir a página e ao pesquisar.
 async function loadProducts(search = "") {
+    const searchId = ++latestSearch;
+    const query = search ? `?search=${encodeURIComponent(search)}` : "";
     try {
-        const products = await fetchProducts(search);
-        renderProducts(products);
-    } catch (error) {
-        showMessage("Ixi deu ruim");
+        const { products } = await requestJson(`/products${query}`);
+        if (searchId === latestSearch) renderProducts(products);
+    } catch {
+        if (searchId === latestSearch) showMessage("Não foi possível carregar os produtos.");
     }
 }
 
@@ -97,5 +110,76 @@ searchInput.addEventListener("keydown", event => {
     }
 });
 
+
+loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    button.disabled = true;
+    accountStatus.textContent = "";
+    try {
+        const { user } = await requestJson("/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(new FormData(loginForm))),
+        });
+        loginForm.reset();
+        showAccount(user);
+        accountStatus.textContent = "Login realizado.";
+    } catch (error) {
+        accountStatus.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+
+logoutButton.addEventListener("click", async () => {
+    logoutButton.disabled = true;
+    try {
+        const { message } = await requestJson("/logout", { method: "POST" });
+        showAccount(null);
+        productForm.reset();
+        productStatus.textContent = "";
+        accountStatus.textContent = message;
+    } catch (error) {
+        accountStatus.textContent = error.message;
+    } finally {
+        logoutButton.disabled = false;
+    }
+});
+
+
+productForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    button.disabled = true;
+    productStatus.textContent = "";
+
+    const fields = Object.fromEntries(new FormData(productForm));
+    fields.stock = Number(fields.stock);
+    try {
+        const { product } = await requestJson("/products", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(fields),
+        });
+        productForm.reset();
+        productStatus.textContent = `Produto cadastrado: ${product.name}.`;
+        searchInput.value = "";
+        await loadProducts();
+    } catch (error) {
+        productStatus.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+
+requestJson("/me")
+    .then((data) => showAccount(data?.user))
+    .catch((error) => {
+        showAccount(null);
+        accountStatus.textContent = error.message;
+    });
 
 loadProducts();

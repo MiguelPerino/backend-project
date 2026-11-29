@@ -11,6 +11,7 @@ venv/
 pgpass.conf
 *.key
 *.pem
+backup_*.sql
 
 # Docker
 *.log

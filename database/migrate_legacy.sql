@@ -23,7 +23,16 @@ CREATE TABLE IF NOT EXISTS user_products (
 DO $$
 DECLARE
     legacy_seller_id INTEGER;
+    has_legacy_seller BOOLEAN;
 BEGIN
+    SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'products'
+          AND column_name = 'user_id'
+    ) INTO has_legacy_seller;
+
     IF EXISTS (
         SELECT 1
         FROM information_schema.columns
@@ -45,7 +54,13 @@ BEGIN
         ) AS catalog(name, image)
         WHERE products.name = catalog.name AND products.image IS NULL;
 
-        IF EXISTS (SELECT 1 FROM products WHERE price IS NOT NULL AND stock IS NOT NULL) THEN
+        IF has_legacy_seller THEN
+            INSERT INTO user_products (user_id, product_id, price, stock)
+            SELECT user_id, id, price, stock
+            FROM products
+            WHERE user_id IS NOT NULL AND price IS NOT NULL AND stock IS NOT NULL
+            ON CONFLICT (user_id, product_id) DO NOTHING;
+        ELSIF EXISTS (SELECT 1 FROM products WHERE price IS NOT NULL AND stock IS NOT NULL) THEN
             SELECT id INTO legacy_seller_id
             FROM users
             WHERE name = 'Catálogo legado'
@@ -68,6 +83,11 @@ BEGIN
         ALTER TABLE products
             ALTER COLUMN price DROP NOT NULL,
             ALTER COLUMN stock DROP NOT NULL;
+    END IF;
+
+    IF has_legacy_seller THEN
+        -- Novos produtos recebem o vendedor em user_products.
+        ALTER TABLE products ALTER COLUMN user_id DROP NOT NULL;
     END IF;
 END;
 $$;
