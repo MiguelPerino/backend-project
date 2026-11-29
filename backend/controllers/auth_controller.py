@@ -2,7 +2,6 @@ import click
 from flask import Blueprint, current_app, request, session
 from psycopg import Error
 from psycopg.errors import UniqueViolation
-from werkzeug.exceptions import RequestEntityTooLarge
 
 from models import user_model
 from views import user_view
@@ -23,23 +22,10 @@ def disable_cache(response):
     return response
 
 
-@auth_bp.errorhandler(Error)
-def handle_database_error(error):
-    current_app.logger.error("Falha no banco durante autenticação (%s).", type(error).__name__)
-    return user_view.render_error("Autenticação indisponível.", 503)
-
-
-@auth_bp.errorhandler(RequestEntityTooLarge)
-def handle_large_request(error):
-    return user_view.render_error("Corpo da requisição muito grande.", error.code)
-
-
 @auth_bp.post("/login")
 def login():
-    if not request.is_json:
-        return user_view.render_error("Envie as credenciais como JSON.", 415)
     request.max_content_length = 4096
-    data = request.get_json(silent=True)
+    data = request.get_json()
     if not isinstance(data, dict):
         return user_view.render_error("Corpo JSON inválido.", 400)
 

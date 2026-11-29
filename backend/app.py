@@ -1,10 +1,13 @@
-from flask import Flask
-from flask_cors import CORS
+from flask import Flask, request
+from flask_cors import cross_origin
+from psycopg import OperationalError
+from werkzeug.exceptions import HTTPException
 
 import config
 from controllers.auth_controller import auth_bp, set_credentials
 from controllers.product_controller import product_bp
 from controllers.user_controller import user_bp
+from views.user_view import render_error
 
 app = Flask(__name__)
 app.config.update(
@@ -16,8 +19,35 @@ app.config.update(
     SESSION_REFRESH_EACH_REQUEST=False,
 )
 
-# Permite que o frontend (outra origem) converse com esta API
-CORS(app)
+@app.before_request
+def check_post_origin():
+    # Clientes de terminal não enviam Origin. Navegadores só podem fazer POST da mesma origem.
+    origin = request.headers.get("Origin")
+    if request.method == "POST" and request.endpoint and origin is not None:
+        if origin != request.host_url.rstrip("/"):
+            return render_error("Origem da requisição não permitida.", 403)
+
+
+@app.errorhandler(HTTPException)
+def render_http_error(error):
+    messages = {
+        400: "Requisição inválida ou JSON malformado.",
+        404: "Rota não encontrada.",
+        405: "Método não permitido.",
+        413: "Corpo da requisição muito grande.",
+        415: "Envie o corpo como JSON.",
+        500: "Erro interno do servidor.",
+    }
+    response = error.get_response()
+    response.set_data(app.json.dumps({"error": messages.get(error.code, error.description)}))
+    response.mimetype = "application/json"
+    return response
+
+
+@app.errorhandler(OperationalError)
+def database_unavailable(error):
+    app.logger.error("Banco de dados indisponível (%s).", type(error).__name__)
+    return render_error("Banco de dados indisponível.", 503)
 
 # Registra as rotas de cada controller
 app.register_blueprint(product_bp)
@@ -27,6 +57,7 @@ app.cli.add_command(set_credentials)
 
 
 @app.route("/")
+@cross_origin(methods=["GET"])
 def home():
     return {"message": "funcionando"}
 

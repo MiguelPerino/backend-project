@@ -219,13 +219,16 @@ Invoke-RestMethod "$api/me" -WebSession $sessao
 
 O login e a primeira consulta a `/me` retornam `200` com o ID, o nome e o login do vendedor. O logout retorna `200` e a consulta seguinte a `/me` retorna `401`. O cookie de sessão é assinado pelo Flask e expira após uma hora.
 
+O CORS permite consultas públicas de outras origens, incluindo a página aberta como arquivo local. As rotas de sessão e cadastro ficam na origem da API. Em requisições POST, o servidor rejeita um cabeçalho `Origin` que indique outra origem. Os exemplos de terminal funcionam sem esse cabeçalho.
+
 | Status | Condição |
 | ------ | -------- |
 | `400` | JSON inválido ou campos fora do formato esperado |
 | `401` | Credenciais inválidas ou consulta sem sessão autenticada |
+| `403` | Requisição POST originada de outro site ou outra porta |
 | `413` | Corpo do login acima de 4 KiB |
 | `415` | Tipo de conteúdo do login diferente de JSON |
-| `503` | Autenticação indisponível por falta de chave ou falha no banco |
+| `503` | Chave de sessão ausente ou banco indisponível |
 
 ## Cadastrar um produto
 
@@ -255,7 +258,7 @@ Invoke-WebRequest -UseBasicParsing "$api/products" -Method Post `
 (Invoke-RestMethod "$api/products?search=Tilapia%20para%20teste").products
 ```
 
-Campos inválidos retornam `400`. Um corpo acima de 64 KiB retorna `413` e um tipo de conteúdo diferente de JSON retorna `415`. Em caso de falha no banco, a API retorna `503` e a transação evita que apenas uma das duas tabelas seja atualizada.
+Campos inválidos retornam `400`. Um corpo acima de 64 KiB retorna `413` e um tipo de conteúdo diferente de JSON retorna `415`. O banco indisponível resulta em `503`, e falhas internas resultam em `500`. A transação evita que apenas uma das duas tabelas seja atualizada.
 
 ## Autor
 

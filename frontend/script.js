@@ -53,13 +53,16 @@ function createProductCard(product) {
 
 // mostra uma mensagem no lugar dos cards (sem resultado ou erro)
 function showMessage(text) {
-    productGrid.innerHTML = `<p class="message">${text}</p>`;
+    const message = document.createElement("p");
+    message.className = "message";
+    message.textContent = text;
+    productGrid.replaceChildren(message);
 }
 
 
 // Desenha os cards na tela
 function renderProducts(products) {
-    productGrid.innerHTML = "";
+    productGrid.replaceChildren();
 
     if (products.length === 0) {
         showMessage("Nenhum peixe ou vendedor encontrado.");

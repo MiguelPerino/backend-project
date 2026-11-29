@@ -1,9 +1,8 @@
 from decimal import Decimal, InvalidOperation
 import re
 
-from flask import Blueprint, current_app, request, session
-from psycopg import Error
-from werkzeug.exceptions import RequestEntityTooLarge
+from flask import Blueprint, request, session
+from flask_cors import cross_origin
 
 from models import product_model
 from views import product_view
@@ -15,6 +14,7 @@ CENT = Decimal("0.01")
 
 
 @product_bp.route("/products")
+@cross_origin(methods=["GET"])
 def list_products():
     """GET /products?search=<texto>
 
@@ -29,15 +29,16 @@ def list_products():
 
 def required_text(data, field, max_length):
     value = data.get(field)
-    if isinstance(value, str):
-        value = value.strip()
-        if value and len(value) <= max_length and "\x00" not in value:
-            try:
-                value.encode("utf-8")
-            except UnicodeEncodeError:
-                return None
-            return value
-    return None
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not 1 <= len(value) <= max_length or "\x00" in value:
+        return None
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return value
 
 
 def parse_price(value):
@@ -45,13 +46,12 @@ def parse_price(value):
         return None
     try:
         price = Decimal(str(value))
-        if price.is_finite() and 0 < price <= Decimal("99999999.99"):
-            rounded = price.quantize(CENT)
-            if rounded == price:
-                return rounded
     except InvalidOperation:
         return None
-    return None
+    if not price.is_finite() or not 0 < price <= Decimal("99999999.99"):
+        return None
+    rounded = price.quantize(CENT)
+    return rounded if rounded == price else None
 
 
 @product_bp.post("/products")
@@ -60,13 +60,8 @@ def create_product():
     if seller_id is None:
         return render_error("Autenticação necessária.", 401)
 
-    if not request.is_json:
-        return render_error("Envie o produto como JSON.", 415)
     request.max_content_length = 65536
-    try:
-        data = request.get_json(silent=True)
-    except RequestEntityTooLarge:
-        return render_error("Corpo da requisição muito grande.", 413)
+    data = request.get_json()
     if not isinstance(data, dict):
         return render_error("Corpo JSON inválido.", 400)
     if data.keys() - {"name", "description", "image", "price", "stock"}:
@@ -88,11 +83,7 @@ def create_product():
     if type(stock) is not int or not 0 <= stock <= 2147483647:
         return render_error("Informe um estoque inteiro entre 0 e 2147483647.", 400)
 
-    try:
-        offer = product_model.create_offer(seller_id, name, description, image, price, stock)
-    except Error as error:
-        current_app.logger.error("Falha no banco durante cadastro de produto (%s).", type(error).__name__)
-        return render_error("Cadastro indisponível.", 503)
+    offer = product_model.create_offer(seller_id, name, description, image, price, stock)
     if offer is None:
         session.clear()
         return render_error("Autenticação necessária.", 401)
