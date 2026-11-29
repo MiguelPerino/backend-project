@@ -15,6 +15,8 @@ services:
   backend:
     build: ./backend
     container_name: ecommerce-backend
+    depends_on:
+      - db
     ports:
       - "5000:5000"
 

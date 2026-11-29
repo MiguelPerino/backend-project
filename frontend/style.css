@@ -331,3 +331,11 @@ body {
     color: #2e8b57;
     font-weight: bold;
 }
+
+
+.message {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #777;
+    padding: 30px 0;
+}
