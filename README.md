@@ -65,11 +65,7 @@ Navegador (View) -> Controller -> Model -> Banco
 
 Pré-requisito: [Docker](https://www.docker.com/) instalado.
 
-1. Crie o arquivo local de configuração e preencha `DB_PASSWORD`. Se já houver um `.env`, edite-o. Para um volume existente, use o nome do banco, o usuário e a senha já cadastrados nesse PostgreSQL.
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+1. Crie ou edite o arquivo local `.env` e preencha `DB_PASSWORD`. Para um volume existente, use o nome do banco, o usuário e a senha já cadastrados nesse PostgreSQL. Os padrões para `DB_NAME`, `DB_USER` e `DB_PORT` são `ecommerce`, `postgres` e `5432`.
 
 2. Suba o banco e o backend:
 
@@ -176,6 +172,59 @@ A migração roda em uma transação. Ela mantém os IDs e dados do catálogo, p
 ```
 
 Em uma instalação nova, a API lista 12 ofertas de 6 peixes e 4 vendedores. A busca por `tilapia` retorna duas ofertas. A busca por `miguel` retorna três ofertas.
+
+## Autenticação
+
+Gere uma chave com o comando abaixo e salve o valor como `SECRET_KEY` no `.env`. Mantenha a mesma chave entre reinicializações. Em um ambiente HTTPS, defina `SESSION_COOKIE_SECURE=true`. Para testar em `http://localhost:5000`, deixe essa opção desativada.
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Para um banco existente, aplique a migração manualmente com o serviço `db` em execução. Se o volume ainda usa o schema com preço e estoque em `products`, aplique primeiro a migração da seção anterior. Em uma instalação nova, `init.sql` já cria as colunas de autenticação.
+
+```powershell
+& {
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    Get-Content -Raw -Encoding UTF8 database/migrate_auth.sql |
+        docker compose exec -T db sh -c 'PGCLIENTENCODING=UTF8 psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+}
+```
+
+Quando quiser atualizar o backend, rode o primeiro comando abaixo com o banco já em execução. Ele pode substituir o container do backend. Consulte os vendedores, escolha o ID desejado e configure o login. O comando pede a senha e a confirmação de forma interativa. A senha deve ter de 12 a 128 caracteres.
+
+```powershell
+docker compose up -d --build --no-deps backend
+(Invoke-RestMethod 'http://localhost:5000/users').users
+docker compose exec backend flask --app app set-credentials 1 joao.pedro
+```
+
+Use o mesmo login e a mesma senha no teste. `-SessionVariable` captura o cookie enviado no login e `-WebSession` o reaproveita nas chamadas seguintes.
+
+```powershell
+$api = 'http://localhost:5000'
+$senha = Read-Host 'Senha do vendedor' -AsSecureString
+$credenciais = @{
+    login = 'joao.pedro'
+    password = [System.Net.NetworkCredential]::new('', $senha).Password
+} | ConvertTo-Json -Compress
+Invoke-RestMethod "$api/login" -Method Post -ContentType 'application/json; charset=utf-8' `
+    -Body ([System.Text.Encoding]::UTF8.GetBytes($credenciais)) -SessionVariable sessao
+Remove-Variable senha, credenciais
+Invoke-RestMethod "$api/me" -WebSession $sessao
+Invoke-RestMethod "$api/logout" -Method Post -WebSession $sessao
+Invoke-RestMethod "$api/me" -WebSession $sessao
+```
+
+O login e a primeira consulta a `/me` retornam `200` com o ID, o nome e o login do vendedor. O logout retorna `200` e a consulta seguinte a `/me` retorna `401`. O cookie de sessão é assinado pelo Flask e expira após uma hora.
+
+| Status | Condição |
+| ------ | -------- |
+| `400` | JSON inválido ou campos fora do formato esperado |
+| `401` | Credenciais inválidas ou consulta sem sessão autenticada |
+| `413` | Corpo do login acima de 4 KiB |
+| `415` | Tipo de conteúdo do login diferente de JSON |
+| `503` | Autenticação indisponível por falta de chave ou falha no banco |
 
 ## Autor
 

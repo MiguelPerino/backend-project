@@ -3,8 +3,11 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
 CREATE TABLE users (
-    id    SERIAL PRIMARY KEY,
-    name  VARCHAR(100) NOT NULL
+    id            SERIAL PRIMARY KEY,
+    name          VARCHAR(100) NOT NULL,
+    login         VARCHAR(50) UNIQUE,
+    password_hash TEXT,
+    CONSTRAINT users_credentials_pair CHECK ((login IS NULL) = (password_hash IS NULL))
 );
 
 CREATE TABLE products (
