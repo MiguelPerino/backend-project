@@ -21,11 +21,9 @@ app.config.update(
 
 @app.before_request
 def check_post_origin():
-    # Clientes de terminal não enviam Origin. Navegadores só podem fazer POST da mesma origem.
     origin = request.headers.get("Origin")
-    if request.method == "POST" and request.endpoint and origin is not None:
-        if origin != request.host_url.rstrip("/"):
-            return render_error("Origem da requisição não permitida.", 403)
+    if request.method == "POST" and origin and origin != request.host_url.rstrip("/"):
+        return render_error("Origem da requisição não permitida.", 403)
 
 
 @app.errorhandler(HTTPException)
