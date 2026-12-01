@@ -8,7 +8,6 @@ from database import get_connection
 LOGIN_PATTERN = re.compile(r"[a-z0-9][a-z0-9_.-]{2,49}")
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
-_DUMMY_HASH = generate_password_hash("unused password for timing")
 
 
 def normalize_login(value):
@@ -24,8 +23,7 @@ def authenticate(login, password):
     with get_connection() as connection:
         user = connection.execute(query, (login,)).fetchone()
 
-    password_hash = user["password_hash"] if user else _DUMMY_HASH
-    if check_password_hash(password_hash, password) and user:
+    if user and check_password_hash(user["password_hash"], password):
         return {"id": user["id"], "name": user["name"], "login": user["login"]}
     return None
 
