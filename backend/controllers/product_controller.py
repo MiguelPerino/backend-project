@@ -34,10 +34,6 @@ def required_text(data, field, max_length):
     value = value.strip()
     if not 1 <= len(value) <= max_length or "\x00" in value:
         return None
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
-        return None
     return value
 
 

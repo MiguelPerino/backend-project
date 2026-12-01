@@ -37,10 +37,6 @@ def login():
         or not 1 <= len(password) <= user_model.MAX_PASSWORD_LENGTH
     ):
         return user_view.render_error("Informe login e senha válidos.", 400)
-    try:
-        password.encode("utf-8")
-    except UnicodeEncodeError:
-        return user_view.render_error("Informe login e senha válidos.", 400)
 
     user = user_model.authenticate(username, password)
     if user is None:
@@ -50,7 +46,6 @@ def login():
     session.permanent = True
     session["user_id"] = user["id"]
     return user_view.render_account(user)
-
 
 @auth_bp.post("/logout")
 def logout():
