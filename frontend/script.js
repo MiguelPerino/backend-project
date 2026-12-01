@@ -8,8 +8,6 @@ const accountStatus = document.getElementById("account-status");
 const logoutButton = document.getElementById("logout-button");
 const productForm = document.getElementById("product-form");
 const productStatus = document.getElementById("product-status");
-let latestSearch = 0;
-
 
 function showAccount(user) {
     loginForm.hidden = Boolean(user);
@@ -24,11 +22,6 @@ async function requestJson(path, options) {
     const data = await response.json();
 
     if (!response.ok) {
-        if (response.status === 401 && path !== "/login") {
-            showAccount(null);
-            if (path === "/me") return null;
-            accountStatus.textContent = data.error || "Entre novamente para continuar.";
-        }
         throw new Error(data.error || "Não foi possível concluir a solicitação.");
     }
 
@@ -88,13 +81,12 @@ function renderProducts(products) {
 
 // Busca e desenha. É chamada ao abrir a página e ao pesquisar.
 async function loadProducts(search = "") {
-    const searchId = ++latestSearch;
     const query = search ? `?search=${encodeURIComponent(search)}` : "";
     try {
         const { products } = await requestJson(`/products${query}`);
-        if (searchId === latestSearch) renderProducts(products);
+        renderProducts(products);
     } catch {
-        if (searchId === latestSearch) showMessage("Não foi possível carregar os produtos.");
+        showMessage("Não foi possível carregar os produtos.");
     }
 }
 
@@ -176,10 +168,5 @@ productForm.addEventListener("submit", async (event) => {
 
 
 requestJson("/me")
-    .then((data) => showAccount(data?.user))
-    .catch((error) => {
-        showAccount(null);
-        accountStatus.textContent = error.message;
-    });
-
-loadProducts();
+    .then((data) => showAccount(data.user))
+    .catch(() => showAccount(null));
