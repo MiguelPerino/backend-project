@@ -1,4 +1,8 @@
-from flask import Flask, redirect, request, send_from_directory, url_for
+from math import ceil
+from threading import Lock
+from time import monotonic
+
+from flask import Flask, make_response, redirect, request, send_from_directory, url_for
 from flask_cors import cross_origin
 from psycopg import OperationalError
 from werkzeug.exceptions import HTTPException
@@ -19,11 +23,63 @@ app.config.update(
     SESSION_REFRESH_EACH_REQUEST=False,
 )
 
+RATE_LIMITS = {
+    "auth.login": 5,
+    "users.register": 5,
+    "products.create_product": 10,
+    "products.list_products": 60,
+}
+RATE_WINDOW = 60
+rate_windows = {}
+rate_lock = Lock()
+next_rate_cleanup = 0
+
+
 @app.before_request
 def check_post_origin():
     origin = request.headers.get("Origin")
     if request.method == "POST" and origin and origin != request.host_url.rstrip("/"):
         return render_error("Origem da requisição não permitida.", 403)
+
+
+@app.before_request
+def limit_requests():
+    global next_rate_cleanup
+    limit = RATE_LIMITS.get(request.endpoint)
+    if limit is None or request.method == "OPTIONS":
+        return
+
+    key = (request.remote_addr, request.endpoint)
+    with rate_lock:
+        now = monotonic()
+        if now >= next_rate_cleanup:
+            expired = [key for key, (expires, _) in rate_windows.items() if expires <= now]
+            for expired_key in expired:
+                del rate_windows[expired_key]
+            next_rate_cleanup = now + RATE_WINDOW
+
+        expires, count = rate_windows.get(key, (now + RATE_WINDOW, 0))
+        if expires <= now:
+            expires, count = now + RATE_WINDOW, 0
+        if count < limit:
+            rate_windows[key] = (expires, count + 1)
+            return
+        retry_after = ceil(expires - now)
+
+    response = make_response(render_error("Limite de requisições excedido. Tente novamente em instantes.", 429))
+    response.headers["Retry-After"] = str(retry_after)
+    response.cache_control.no_store = True
+    return response
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; object-src 'none'; base-uri 'none'; "
+        "frame-ancestors 'none'; form-action 'self'"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.errorhandler(HTTPException)

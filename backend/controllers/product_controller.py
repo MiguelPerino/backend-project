@@ -9,7 +9,7 @@ from views import product_view
 from views.user_view import render_error
 
 product_bp = Blueprint("products", __name__)
-IMAGE_FILENAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*\.[a-zA-Z0-9]+")
+IMAGE_FILENAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(?:png|jpe?g|webp|avif|gif)", re.IGNORECASE | re.ASCII)
 CENT = Decimal("0.01")
 
 
@@ -71,7 +71,7 @@ def create_product():
         return render_error("Informe uma descrição de até 2000 caracteres.", 400)
     image = required_text(data, "image", 100)
     if image is None or not IMAGE_FILENAME.fullmatch(image):
-        return render_error("Informe o nome do arquivo de imagem, com extensão.", 400)
+        return render_error("Informe apenas o nome de uma imagem PNG, JPG, JPEG, WEBP, AVIF ou GIF.", 400)
     price = parse_price(data.get("price"))
     if price is None:
         return render_error("Informe um preço positivo de até 99999999.99, com até duas casas decimais.", 400)

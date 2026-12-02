@@ -40,7 +40,11 @@ function createProductCard(product) {
     card.classList.add("product-card");
 
     const image = document.createElement("img");
-    image.src = `imgs/${encodeURIComponent(product.image)}`;
+    const imageName = product.image;
+    if (typeof imageName === "string" && imageName.length <= 100 &&
+        /^[a-z0-9][a-z0-9_.-]*\.(?:png|jpe?g|webp|avif|gif)$/i.test(imageName)) {
+        image.src = `imgs/${encodeURIComponent(imageName)}`;
+    }
     image.alt = product.name;
     image.className = "product-image";
 

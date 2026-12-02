@@ -69,6 +69,23 @@ O cadastro de conta aceita apenas `name` (1 a 100 caracteres após remover espa�
 
 O cadastro de produto recebe `name`, `description`, `image`, `price` e `stock`. O backend identifica o vendedor pelo cookie de sessão e grava `products` e `user_products` na mesma transação. Os erros da API usam o formato `{"error":"mensagem"}`.
 
+## Proteções de segurança
+
+- **SQL Injection:** os models em `backend/models/` usam SQL fixo e enviam os valores variáveis em tuplas separadas para o Psycopg (`execute(query, params)`, com marcadores `%s`). Na busca, os sinais `%` ao redor do termo fazem parte do valor usado pelo `ILIKE`.
+- **XSS:** os scripts do frontend criam os cartões com `document.createElement()` e exibem campos e mensagens com `textContent`. O controller de produtos e o JavaScript aceitam apenas nomes simples de arquivos com extensões de imagem permitidas. O Flask envia CSP, que restringe os recursos à própria origem e bloqueia scripts inline, e `X-Content-Type-Options: nosniff`, que impede o navegador de reinterpretar o tipo de arquivos de script e estilo.
+- **Rate limiting:** em `backend/app.py`, cada IP (`request.remote_addr`) e endpoint tem sua própria janela de 60 segundos, iniciada na primeira requisição. O limite é de 5 para login e 5 para cadastro, 10 para criar ofertas e 60 para listar ofertas (GET e HEAD compartilham a cota). O bloqueio retorna JSON com HTTP `429` e `Retry-After` em segundos. Um lock protege os contadores entre threads, e a limpeza periódica remove janelas expiradas. Os contadores ficam em memória, são reiniciados com o processo e são adequados ao ambiente acadêmico com uma única instância. Múltiplos processos ou instâncias têm contadores independentes.
+
+### Como demonstrar
+
+1. Envie um login com pontuação SQL, como `teste';`, pela tela de login. A API deve responder `400`, sem iniciar uma sessão. Pesquise o mesmo termo na loja e depois limpe a busca. A pesquisa deve tratar a pontuação como dado e o catálogo completo deve continuar disponível.
+2. Em uma base de teste, cadastre uma oferta com `<script>alert(1)</script>` na descrição e uma imagem existente, como `tilapa.png`. Confira que o texto aparece no cartão e nenhum alerta abre. Nos cabeçalhos de resposta de `/loja/`, confira `Content-Security-Policy` e `X-Content-Type-Options`.
+3. Numa instância de teste e com a cota de pesquisa livre, faça 61 consultas seguidas e confira o `429` e o `Retry-After`. Aguarde os segundos indicados e repita a consulta para confirmar que volta a responder `200`.
+
+   ```powershell
+   1..60 | ForEach-Object { curl.exe -sS -o NUL 'http://localhost:5000/products' }
+   curl.exe -i 'http://localhost:5000/products'
+   ```
+
 ## Atualizar um banco existente
 
 Aplique somente as migrações necessárias ao volume em uso, com o serviço `db` em execução. Inclua `migrate_legacy.sql` se `products` ainda guardar preço e estoque ou exigir `user_id`. A migração copia as ofertas com o vendedor original quando ele está registrado, preserva as ofertas já cadastradas e permite novas inserções pelo schema atual. Inclua `migrate_auth.sql` se `users` ainda não tiver as colunas de credenciais. Se precisar dos dois scripts, execute o legado primeiro. Mantenha os backups `backup_*.sql` apenas localmente.
