@@ -1,10 +1,10 @@
-from flask import Flask, request, send_from_directory
+from flask import Flask, redirect, request, send_from_directory, url_for
 from flask_cors import cross_origin
 from psycopg import OperationalError
 from werkzeug.exceptions import HTTPException
 
 import config
-from controllers.auth_controller import auth_bp, set_credentials
+from controllers.auth_controller import auth_bp
 from controllers.product_controller import product_bp
 from controllers.user_controller import user_bp
 from views.user_view import render_error
@@ -51,12 +51,16 @@ def database_unavailable(error):
 app.register_blueprint(product_bp)
 app.register_blueprint(user_bp)
 app.register_blueprint(auth_bp)
-app.cli.add_command(set_credentials)
 
 
-@app.route("/")
-@cross_origin(methods=["GET"])
+@app.get("/")
 def home():
+    return redirect(url_for("store"))
+
+
+@app.get("/health")
+@cross_origin(methods=["GET"])
+def health():
     return {"message": "funcionando"}
 
 

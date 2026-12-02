@@ -28,12 +28,17 @@ Esse comando pode substituir o container do backend para aplicar a imagem, que j
 
 ## Usar e testar a loja
 
-1. Abra [localhost:5000/loja/](http://localhost:5000/loja/). A busca por peixe ou vendedor funciona sem login.
-2. Se precisar preparar um login, consulte os vendedores e configure as credenciais de um ID existente. O comando pede a senha de 12 a 128 caracteres com confirmação e entrada oculta.
+1. Abra [localhost:5000](http://localhost:5000/). A raiz redireciona para `/loja/`, onde a busca por peixe ou vendedor funciona sem login.
+2. Para criar uma conta de vendedor, envie o cadastro pela API:
 
    ```powershell
-   (Invoke-RestMethod 'http://localhost:5000/users').users
-   docker compose exec backend flask --app app set-credentials 1 joao.pedro
+   $cadastro = @{
+       name = 'Vendedor de Teste'
+       login = 'vendedor.teste'
+       password = 'SenhaTeste123!'
+   } | ConvertTo-Json
+   Invoke-WebRequest -Uri 'http://localhost:5000/register' -Method Post `
+       -ContentType 'application/json' -Body $cadastro
    ```
 
 3. Entre pela **Área do vendedor** e recarregue a página para conferir se a sessão é restaurada. O formulário de cadastro aparece após o login.
@@ -50,15 +55,19 @@ curl.exe -i -X POST 'http://localhost:5000/products'
 | Método | Rota | Uso |
 |---|---|---|
 | GET | `/loja/` | Página da loja |
-| GET | `/` | Verificação da API |
+| GET | `/` | Redireciona para a loja |
+| GET | `/health` | Verificação da API |
 | GET | `/products` | Lista ofertas e aceita `?search=` |
 | GET | `/users` | Lista vendedores |
+| POST | `/register` | Cria uma conta com `name`, `login` e `password` |
 | POST | `/login` | Lê `login` e `password` do JSON e inicia a sessão |
 | GET | `/me` | Consulta o usuário autenticado |
 | POST | `/logout` | Encerra a sessão |
 | POST | `/products` | Cadastra produto e oferta para o vendedor da sessão e retorna `201` |
 
-O cadastro recebe `name`, `description`, `image`, `price` e `stock`. O backend identifica o vendedor pelo cookie de sessão e grava `products` e `user_products` na mesma transação. Os erros da API usam o formato `{"error":"mensagem"}`.
+O cadastro de conta aceita apenas `name` (1 a 100 caracteres após remover espaços nas pontas), `login` (3 a 50 caracteres após normalizar) e `password` (12 a 128 caracteres). O login começa com uma letra de `a` a `z` ou um número e pode conter também ponto, hífen e sublinhado. A API converte o login para minúsculas e remove espaços nas pontas. O cadastro retorna `201` com `{"user":{"id":...,"name":...,"login":...}}`. Repetir o mesmo login retorna `409`. Omitir um campo ou enviar um valor inválido retorna `400`. Use `POST /login` para iniciar a sessão depois do cadastro.
+
+O cadastro de produto recebe `name`, `description`, `image`, `price` e `stock`. O backend identifica o vendedor pelo cookie de sessão e grava `products` e `user_products` na mesma transação. Os erros da API usam o formato `{"error":"mensagem"}`.
 
 ## Atualizar um banco existente
 

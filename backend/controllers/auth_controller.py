@@ -1,7 +1,4 @@
-import click
 from flask import Blueprint, current_app, request, session
-from psycopg import Error
-from psycopg.errors import UniqueViolation
 
 from models import user_model
 from views import user_view
@@ -62,27 +59,3 @@ def current_user():
             return user_view.render_account(user)
         session.clear()
     return user_view.render_error("Autenticação necessária.", 401)
-
-
-@click.command("set-credentials")
-@click.argument("user_id", type=click.IntRange(min=1, max=2147483647))
-@click.argument("login")
-def set_credentials(user_id, login):
-    """Configura as credenciais de um vendedor existente."""
-    username = user_model.normalize_login(login)
-    if not username:
-        raise click.ClickException("Use de 3 a 50 caracteres (letras, números, ponto, hífen ou _).")
-
-    password = click.prompt("Senha", hide_input=True, confirmation_prompt=True)
-    if not user_model.MIN_PASSWORD_LENGTH <= len(password) <= user_model.MAX_PASSWORD_LENGTH:
-        raise click.ClickException("Use uma senha de 12 a 128 caracteres.")
-
-    try:
-        updated = user_model.update_credentials(user_id, username, password)
-    except UniqueViolation:
-        raise click.ClickException("Esse login já está em uso.") from None
-    except Error:
-        raise click.ClickException("Falha ao configurar as credenciais no banco.") from None
-    if not updated:
-        raise click.ClickException("Vendedor não encontrado.")
-    click.echo("Credenciais configuradas.")

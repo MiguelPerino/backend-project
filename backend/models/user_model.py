@@ -34,11 +34,16 @@ def find_account(user_id):
         return connection.execute(query, (user_id,)).fetchone()
 
 
-def update_credentials(user_id, login, password):
+def create_user(name, login, password):
     password_hash = generate_password_hash(password)
-    query = "UPDATE users SET login = %s, password_hash = %s WHERE id = %s"
+    query = """
+        INSERT INTO users (name, login, password_hash)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (login) DO NOTHING
+        RETURNING id, name, login
+    """
     with get_connection() as connection:
-        return connection.execute(query, (login, password_hash, user_id)).rowcount == 1
+        return connection.execute(query, (name, login, password_hash)).fetchone()
 
 
 def list_sellers():

@@ -38,3 +38,5 @@ services:
 
 volumes:
   postgres_data:
+    external: true
+    name: backend-project_postgres_data
