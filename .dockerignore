@@ -13,6 +13,9 @@
 !backend/views/**
 !frontend/
 !frontend/index.html
+!frontend/login.html
+!frontend/cadastro.html
+!frontend/auth.js
 !frontend/script.js
 !frontend/style.css
 !frontend/imgs/

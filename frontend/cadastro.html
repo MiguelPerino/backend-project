@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro | MP Fish</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="auth.js" defer></script>
+</head>
+<body class="auth-page">
+    <main class="store-panel auth-panel">
+        <div class="brand">
+            <img src="imgs/logo.png" alt="" class="logo">
+            <h1>Cadastro na MP Fish</h1>
+        </div>
+        <form id="auth-form" class="store-form" method="post" action="/register">
+            <label>
+                Nome
+                <input name="name" autocomplete="name" maxlength="100" required>
+            </label>
+            <label>
+                Login
+                <input name="login" autocomplete="username" minlength="3" maxlength="50" required>
+            </label>
+            <label>
+                Senha (12 a 128 caracteres)
+                <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+            </label>
+            <label>
+                Confirme a senha
+                <input name="confirmPassword" type="password" autocomplete="new-password" maxlength="128" required>
+            </label>
+            <button type="submit">Cadastrar</button>
+        </form>
+        <p id="auth-error" class="store-status auth-error" role="alert"></p>
+        <nav class="auth-links" aria-label="Opções de acesso">
+            <a href="login.html">Já possui uma conta? Faça login</a>
+            <a href="/loja/">Voltar à loja</a>
+        </nav>
+    </main>
+</body>
+</html>

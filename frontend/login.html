@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrar | MP Fish</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="auth.js" defer></script>
+</head>
+<body class="auth-page">
+    <main class="store-panel auth-panel">
+        <div class="brand">
+            <img src="imgs/logo.png" alt="" class="logo">
+            <h1>Entrar na MP Fish</h1>
+        </div>
+        <p id="auth-success" class="auth-success" role="status"></p>
+        <form id="auth-form" class="store-form" method="post" action="/login">
+            <label>
+                Login
+                <input name="login" autocomplete="username" maxlength="50" required>
+            </label>
+            <label>
+                Senha
+                <input name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            </label>
+            <button type="submit">Entrar</button>
+        </form>
+        <p id="auth-error" class="store-status auth-error" role="alert"></p>
+        <nav class="auth-links" aria-label="Opções de acesso">
+            <a href="cadastro.html">Não possui uma conta? Cadastre-se</a>
+            <a href="/loja/">Voltar à loja</a>
+        </nav>
+    </main>
+</body>
+</html>

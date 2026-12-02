@@ -1,16 +1,18 @@
 const searchInput = document.getElementById("search-input");
 const searchButton = document.getElementById("search-button");
 const productGrid = document.getElementById("product-grid");
-const loginForm = document.getElementById("login-form");
+const loginLink = document.getElementById("login-link");
 const account = document.getElementById("account");
 const accountName = document.getElementById("account-name");
 const accountStatus = document.getElementById("account-status");
 const logoutButton = document.getElementById("logout-button");
 const productForm = document.getElementById("product-form");
 const productStatus = document.getElementById("product-status");
+let latestSearch = 0;
+
 
 function showAccount(user) {
-    loginForm.hidden = Boolean(user);
+    loginLink.hidden = Boolean(user);
     account.hidden = !user;
     productForm.hidden = !user;
     accountName.textContent = user ? `Conectado como ${user.name} (${user.login})` : "";
@@ -22,6 +24,10 @@ async function requestJson(path, options) {
     const data = await response.json();
 
     if (!response.ok) {
+        if (response.status === 401) {
+            showAccount(null);
+            window.location.replace("/loja/login.html");
+        }
         throw new Error(data.error || "Não foi possível concluir a solicitação.");
     }
 
@@ -81,12 +87,13 @@ function renderProducts(products) {
 
 // Busca e desenha. É chamada ao abrir a página e ao pesquisar.
 async function loadProducts(search = "") {
+    const searchId = ++latestSearch;
     const query = search ? `?search=${encodeURIComponent(search)}` : "";
     try {
         const { products } = await requestJson(`/products${query}`);
-        renderProducts(products);
+        if (searchId === latestSearch) renderProducts(products);
     } catch {
-        showMessage("Não foi possível carregar os produtos.");
+        if (searchId === latestSearch) showMessage("Não foi possível carregar os produtos.");
     }
 }
 
@@ -103,36 +110,12 @@ searchInput.addEventListener("keydown", event => {
 });
 
 
-loginForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const button = event.submitter;
-    button.disabled = true;
-    accountStatus.textContent = "";
-    try {
-        const { user } = await requestJson("/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(Object.fromEntries(new FormData(loginForm))),
-        });
-        loginForm.reset();
-        showAccount(user);
-        accountStatus.textContent = "Login realizado.";
-    } catch (error) {
-        accountStatus.textContent = error.message;
-    } finally {
-        button.disabled = false;
-    }
-});
-
-
 logoutButton.addEventListener("click", async () => {
     logoutButton.disabled = true;
     try {
-        const { message } = await requestJson("/logout", { method: "POST" });
+        await requestJson("/logout", { method: "POST" });
         showAccount(null);
-        productForm.reset();
-        productStatus.textContent = "";
-        accountStatus.textContent = message;
+        window.location.replace("/loja/login.html");
     } catch (error) {
         accountStatus.textContent = error.message;
     } finally {
@@ -167,6 +150,20 @@ productForm.addEventListener("submit", async (event) => {
 });
 
 
-requestJson("/me")
-    .then((data) => showAccount(data.user))
-    .catch(() => showAccount(null));
+async function checkSession() {
+    try {
+        const { user } = await requestJson("/me");
+        showAccount(user);
+        return true;
+    } catch (error) {
+        showAccount(null);
+        accountStatus.textContent = error.message;
+        return false;
+    }
+}
+
+checkSession().then((authenticated) => {
+    if (authenticated) loadProducts();
+});
+window.addEventListener("focus", checkSession);
+window.setInterval(checkSession, 60000);

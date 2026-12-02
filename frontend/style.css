@@ -397,3 +397,44 @@ body {
 .store-status:not(:empty) {
     margin: 10px 0;
 }
+
+.auth-page {
+    display: grid;
+    place-items: center;
+    padding: 20px;
+}
+
+.auth-panel {
+    width: min(100%, 420px);
+    margin: 0;
+    padding: 24px;
+}
+
+.auth-panel .brand {
+    margin-bottom: 20px;
+}
+
+.auth-panel .store-form {
+    display: grid;
+    gap: 12px;
+}
+
+.auth-links {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.auth-links a,
+#login-link {
+    color: #246b45;
+}
+
+.auth-error {
+    color: #a12622;
+}
+
+.auth-success:not(:empty) {
+    color: #246b45;
+    margin-bottom: 12px;
+}
