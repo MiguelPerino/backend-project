@@ -11,6 +11,11 @@ form.addEventListener("submit", async (event) => {
     event.preventDefault();
     errorMessage.textContent = "";
 
+    if (window.location.protocol === "file:") {
+        errorMessage.textContent = "Abra a aplicação pelo Flask em http://localhost:5000.";
+        return;
+    }
+
     const { confirmPassword, ...fields } = Object.fromEntries(new FormData(form));
     if (isRegistration && fields.password !== confirmPassword) {
         errorMessage.textContent = "As senhas precisam ser iguais.";
@@ -29,7 +34,11 @@ form.addEventListener("submit", async (event) => {
         });
         if (!response.ok) {
             const data = await response.json().catch(() => null);
-            errorMessage.textContent = data?.error || "Não foi possível concluir a solicitação.";
+            errorMessage.textContent = data?.error || (
+                response.status === 404 || response.status === 405
+                    ? "Abra a aplicação pelo servidor Flask e tente novamente."
+                    : "O servidor não conseguiu concluir a solicitação."
+            );
             button.disabled = false;
             return;
         }

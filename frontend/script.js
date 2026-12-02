@@ -1,7 +1,6 @@
 const searchInput = document.getElementById("search-input");
 const searchButton = document.getElementById("search-button");
 const productGrid = document.getElementById("product-grid");
-const loginLink = document.getElementById("login-link");
 const account = document.getElementById("account");
 const accountName = document.getElementById("account-name");
 const accountStatus = document.getElementById("account-status");
@@ -12,7 +11,6 @@ let latestSearch = 0;
 
 
 function showAccount(user) {
-    loginLink.hidden = Boolean(user);
     account.hidden = !user;
     productForm.hidden = !user;
     accountName.textContent = user ? `Conectado como ${user.name} (${user.login})` : "";

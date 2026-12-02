@@ -425,8 +425,7 @@ body {
     margin-top: 16px;
 }
 
-.auth-links a,
-#login-link {
+.auth-links a {
     color: #246b45;
 }
 

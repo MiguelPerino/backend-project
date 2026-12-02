@@ -2,7 +2,7 @@ from math import ceil
 from threading import Lock
 from time import monotonic
 
-from flask import Flask, make_response, redirect, request, send_from_directory, url_for
+from flask import Flask, g, make_response, redirect, request, send_from_directory, session, url_for
 from flask_cors import cross_origin
 from psycopg import OperationalError
 from werkzeug.exceptions import HTTPException
@@ -11,6 +11,7 @@ import config
 from controllers.auth_controller import auth_bp
 from controllers.product_controller import product_bp
 from controllers.user_controller import user_bp
+from models.user_model import find_account
 from views.user_view import render_error
 
 app = Flask(__name__, static_folder="../frontend", static_url_path="/loja")
@@ -33,6 +34,8 @@ RATE_WINDOW = 60
 rate_windows = {}
 rate_lock = Lock()
 next_rate_cleanup = 0
+PRIVATE_API_ENDPOINTS = {"products.list_products", "products.create_product", "users.list_users"}
+PUBLIC_FILES = {"login.html", "cadastro.html", "auth.js", "style.css", "imgs/logo.png", "imgs/rio.avif"}
 
 
 @app.before_request
@@ -72,6 +75,25 @@ def limit_requests():
     return response
 
 
+@app.before_request
+def require_store_session():
+    is_store_page = request.endpoint in {"home", "store"} or (
+        request.endpoint == "static" and request.view_args["filename"] not in PUBLIC_FILES
+    )
+    if not is_store_page and request.endpoint not in PRIVATE_API_ENDPOINTS:
+        return
+
+    g.private_store = True
+    user_id = session.get("user_id")
+    if user_id is not None and find_account(user_id) is not None:
+        return
+
+    session.clear()
+    if is_store_page:
+        return redirect(url_for("static", filename="login.html"))
+    return render_error("Autenticação necessária.", 401)
+
+
 @app.after_request
 def add_security_headers(response):
     response.headers["Content-Security-Policy"] = (
@@ -79,6 +101,8 @@ def add_security_headers(response):
         "frame-ancestors 'none'; form-action 'self'"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
+    if g.get("private_store"):
+        response.cache_control.no_store = True
     return response
 
 

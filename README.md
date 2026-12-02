@@ -28,34 +28,20 @@ Esse comando pode substituir o container do backend para aplicar a imagem, que j
 
 ## Usar e testar a loja
 
-1. Abra [localhost:5000](http://localhost:5000/). A raiz redireciona para `/loja/`, onde a busca por peixe ou vendedor funciona sem login.
-2. Para criar uma conta de vendedor, envie o cadastro pela API:
-
-   ```powershell
-   $cadastro = @{
-       name = 'Vendedor de Teste'
-       login = 'vendedor.teste'
-       password = 'SenhaTeste123!'
-   } | ConvertTo-Json
-   Invoke-WebRequest -Uri 'http://localhost:5000/register' -Method Post `
-       -ContentType 'application/json' -Body $cadastro
-   ```
-
-3. Entre pela **Área do vendedor** e recarregue a página para conferir se a sessão é restaurada. O formulário de cadastro aparece após o login.
+1. Abra [localhost:5000](http://localhost:5000/) pelo Flask. Sem sessão, a raiz redireciona para a tela de login.
+2. Use **Cadastre-se** para criar uma conta. Após o sucesso, a aplicação volta à tela de login.
+3. Entre com as credenciais cadastradas e recarregue a loja para conferir se a sessão é restaurada. Pesquise por peixe ou vendedor.
 4. Cadastre um produto com nome, descrição, preço positivo, estoque inteiro e o nome de uma imagem em `frontend/imgs`, como `tilapa.png`. Confira o novo item na listagem.
-5. Clique em **Sair** e confirme que o formulário fica oculto. Um POST direto sem cookie deve retornar `401`.
-
-```powershell
-(Invoke-RestMethod 'http://localhost:5000/products?search=tilapia').products
-curl.exe -i -X POST 'http://localhost:5000/products'
-```
+5. Clique em **Sair** e confirme o retorno à tela de login. Sem uma sessão válida, `/loja/` e `/loja/index.html` redirecionam para o login. As APIs da loja retornam `401`.
 
 ## Rotas
 
 | Método | Rota | Uso |
 |---|---|---|
 | GET | `/loja/` | Página da loja |
-| GET | `/` | Redireciona para a loja |
+| GET | `/` | Redireciona para a loja ou para o login, conforme a sessão |
+| GET | `/loja/login.html` | Tela pública de login |
+| GET | `/loja/cadastro.html` | Tela pública de cadastro |
 | GET | `/health` | Verificação da API |
 | GET | `/products` | Lista ofertas e aceita `?search=` |
 | GET | `/users` | Lista vendedores |
@@ -77,13 +63,21 @@ O cadastro de produto recebe `name`, `description`, `image`, `price` e `stock`. 
 
 ### Como demonstrar
 
-1. Envie um login com pontuação SQL, como `teste';`, pela tela de login. A API deve responder `400`, sem iniciar uma sessão. Pesquise o mesmo termo na loja e depois limpe a busca. A pesquisa deve tratar a pontuação como dado e o catálogo completo deve continuar disponível.
+1. Envie um login com pontuação SQL, como `teste';`, pela tela de login. A API deve responder `400`, sem iniciar uma sessão. Entre com credenciais válidas, pesquise o mesmo termo na loja e depois limpe a busca. A pesquisa deve tratar a pontuação como dado e o catálogo completo deve continuar disponível.
 2. Em uma base de teste, cadastre uma oferta com `<script>alert(1)</script>` na descrição e uma imagem existente, como `tilapa.png`. Confira que o texto aparece no cartão e nenhum alerta abre. Nos cabeçalhos de resposta de `/loja/`, confira `Content-Security-Policy` e `X-Content-Type-Options`.
-3. Numa instância de teste e com a cota de pesquisa livre, faça 61 consultas seguidas e confira o `429` e o `Retry-After`. Aguarde os segundos indicados e repita a consulta para confirmar que volta a responder `200`.
+3. Numa instância de teste e com a cota de pesquisa livre, faça 61 consultas autenticadas seguidas e confira o `429` e o `Retry-After`. Aguarde os segundos indicados e repita a consulta para confirmar que volta a responder `200`. No PowerShell, crie a sessão com as credenciais de uma conta de teste:
 
    ```powershell
-   1..60 | ForEach-Object { curl.exe -sS -o NUL 'http://localhost:5000/products' }
-   curl.exe -i 'http://localhost:5000/products'
+   $credenciais = @{ login = 'vendedor.teste'; password = 'SenhaTeste123!' } | ConvertTo-Json
+   Invoke-WebRequest -Uri 'http://localhost:5000/login' -Method Post -ContentType 'application/json' -Body $credenciais -SessionVariable sessao
+   1..61 | ForEach-Object {
+       try {
+           (Invoke-WebRequest -Uri 'http://localhost:5000/products' -WebSession $sessao).StatusCode
+       } catch {
+           $_.Exception.Response.StatusCode
+           $_.Exception.Response.Headers
+       }
+   }
    ```
 
 ## Atualizar um banco existente
